@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="BL_CodeGuardAI.Shared/BL_CodeGuardAI.Shared.csproj" />
+  <Project Path="BL_CodeGuardAI/BL_CodeGuardAI.Client/BL_CodeGuardAI.Client.csproj" />
+  <Project Path="BL_CodeGuardAI/BL_CodeGuardAI/BL_CodeGuardAI.csproj" />
+</Solution>
