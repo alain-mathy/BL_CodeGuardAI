@@ -1,5 +1,7 @@
 using BL_CodeGuardAI.Client.Pages;
 using BL_CodeGuardAI.Components;
+using BL_CodeGuardAI.Services;
+using BL_CodeGuardAI.Shared.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -7,6 +9,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents()
     .AddInteractiveWebAssemblyComponents();
+
+builder.Services.AddControllers();
+builder.Services.AddHttpClient();
+
+builder.Services.AddScoped<IAuditService, ServerAuditService>();
 
 var app = builder.Build();
 
@@ -25,6 +32,8 @@ app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages:
 app.UseHttpsRedirection();
 
 app.UseAntiforgery();
+
+app.MapControllers();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()

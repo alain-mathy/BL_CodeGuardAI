@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\BL_CodeGuardAI.Shared\BL_CodeGuardAI.Shared.csproj" />
     <ProjectReference Include="..\BL_CodeGuardAI.Client\BL_CodeGuardAI.Client.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.16" />
   </ItemGroup>

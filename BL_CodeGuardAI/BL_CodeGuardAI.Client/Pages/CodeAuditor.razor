@@ -1,0 +1,265 @@
+﻿@page "/"
+@page "/code-auditor"
+@rendermode InteractiveAuto
+@using System.IO
+@using BL_CodeGuardAI.Shared.DTOs
+@using BL_CodeGuardAI.Shared.Interfaces
+@inject IAuditService AuditService
+
+<div class="container-fluid mt-4 mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-0">CodeGuard AI - Auditeur Statique & Sécurité .NET</h2>
+            <small class="text-muted">Analyse automatisée par IA avec contrat de données JSON strict</small>
+        </div>
+        <button class="btn btn-outline-secondary btn-sm" @onclick="LoadVulnerableSample">
+            Charger un code C# vulnérable (Test)
+        </button>
+    </div>
+
+    <div class="row g-4">
+        <!-- Colonne Gauche : Zone de dépôt et Éditeur -->
+        <div class="col-lg-5">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <!-- Zone Drag & Drop native superposée à InputFile -->
+                    <div class="position-relative border border-2 border-dashed rounded p-4 text-center mb-3 @(isDragging ? "border-primary bg-primary bg-opacity-10" : "border-secondary bg-light")"
+                         @ondragenter="() => isDragging = true"
+                         @ondragleave="() => isDragging = false"
+                         @ondrop="() => isDragging = false">
+                        
+                        <InputFile OnChange="HandleFileSelected" 
+                                   accept=".cs,.txt,.razor" 
+                                   class="position-absolute top-0 start-0 w-100 h-100 opacity-0" 
+                                   style="cursor: pointer;" />
+                        
+                        <div class="fw-bold text-primary mb-1">
+                            Glissez-déposez un fichier .cs ici
+                        </div>
+                        <small class="text-muted d-block">ou cliquez pour parcourir vos fichiers (Max 512 Ko)</small>
+                        
+                        @if (!string.IsNullOrEmpty(request.FileName))
+                        {
+                            <span class="badge bg-dark mt-2">Fichier actif : @request.FileName</span>
+                        }
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Code source C# à auditer</label>
+                        <textarea class="form-control font-monospace" rows="14" 
+                                  @bind="request.SourceCode" 
+                                  placeholder="Collez votre classe ou contrôleur C# ici..."></textarea>
+                    </div>
+
+                    <button class="btn btn-primary w-100 py-2 fw-bold" @onclick="RunAudit" disabled="@isLoading">
+                        @if (isLoading)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2"></span>
+                            <span>Audit de sécurité et qualité en cours...</span>
+                        }
+                        else
+                        {
+                            <span>Lancer l'Audit IA</span>
+                        }
+                    </button>
+
+                    @if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        <div class="alert alert-danger mt-3 mb-0">@errorMessage</div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Colonne Droite : Rapport d'Audit Structuré -->
+        <div class="col-lg-7">
+            @if (report == null)
+            {
+                <div class="card shadow-sm h-100 d-flex justify-content-center align-items-center text-muted p-5" style="min-height: 500px;">
+                    <p class="mb-0">Importez un fichier C# ou lancez l'audit pour générer le rapport structuré.</p>
+                </div>
+            }
+            else
+            {
+                <!-- Carte Score & Résumé -->
+                <div class="card shadow-sm mb-4">
+                    <div class="card-body d-flex align-items-center gap-4">
+                        <div class="text-center p-3 rounded border @GetScoreBadgeClass(report.QualityScore)" style="min-width: 110px;">
+                            <div class="fs-2 fw-bold">@report.QualityScore<span class="fs-6">/100</span></div>
+                            <small class="text-uppercase fw-semibold">Score</small>
+                        </div>
+                        <div>
+                            <h5 class="card-title mb-1">Résumé de l'analyse</h5>
+                            <p class="card-text text-muted mb-0">@report.Summary</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Onglets : Anomalies détectées vs Code Refactorisé -->
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white">
+                        <ul class="nav nav-tabs card-header-tabs">
+                            <li class="nav-item">
+                                <button class="nav-link @(activeTab == "issues" ? "active fw-bold" : "")" 
+                                        @onclick='() => activeTab = "issues"'>
+                                    Anomalies détectées (@report.Issues.Count)
+                                </button>
+                            </li>
+                            <li class="nav-item">
+                                <button class="nav-link @(activeTab == "refactor" ? "active fw-bold" : "")" 
+                                        @onclick='() => activeTab = "refactor"'>
+                                    Code Refactorisé
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="card-body">
+                        @if (activeTab == "issues")
+                        {
+                            <!-- Barre de filtres par sévérité -->
+                            <div class="d-flex gap-2 mb-3">
+                                <button class="btn btn-sm @(severityFilter == "ALL" ? "btn-dark" : "btn-outline-secondary")" 
+                                        @onclick='() => severityFilter = "ALL"'>Toutes (@report.Issues.Count)</button>
+                                <button class="btn btn-sm @(severityFilter == "High" ? "btn-danger" : "btn-outline-danger")" 
+                                        @onclick='() => severityFilter = "High"'>Critique (@report.Issues.Count(i => i.Severity.Equals("High", StringComparison.OrdinalIgnoreCase)))</button>
+                                <button class="btn btn-sm @(severityFilter == "Medium" ? "btn-warning" : "btn-outline-warning")" 
+                                        @onclick='() => severityFilter = "Medium"'>Majeure (@report.Issues.Count(i => i.Severity.Equals("Medium", StringComparison.OrdinalIgnoreCase)))</button>
+                                <button class="btn btn-sm @(severityFilter == "Low" ? "btn-info" : "btn-outline-info")" 
+                                        @onclick='() => severityFilter = "Low"'>Mineure (@report.Issues.Count(i => i.Severity.Equals("Low", StringComparison.OrdinalIgnoreCase)))</button>
+                            </div>
+
+                            @if (!FilteredIssues.Any())
+                            {
+                                <div class="alert alert-success">Aucune anomalie dans cette catégorie.</div>
+                            }
+                            else
+                            {
+                                <div class="list-group">
+                                    @foreach (var issue in FilteredIssues)
+                                    {
+                                        <div class="list-group-item">
+                                            <div class="d-flex justify-content-between align-items-start mb-1">
+                                                <div>
+                                                    <span class="badge @GetSeverityBadgeClass(issue.Severity) me-2">@issue.Severity</span>
+                                                    <span class="badge bg-secondary me-2">@issue.Category</span>
+                                                    <strong class="text-dark">@issue.Title</strong>
+                                                </div>
+                                                <span class="badge bg-light text-dark border">Ligne @issue.LineNumber</span>
+                                            </div>
+                                            <p class="mb-2 small text-muted">@issue.Description</p>
+                                            <div class="bg-light p-2 rounded border-start border-3 border-success small font-monospace">
+                                                <strong>Correction :</strong> @issue.SuggestedFix
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            <div class="mb-2 d-flex justify-content-between align-items-center">
+                                <small class="text-muted">Version corrigée et sécurisée générée par l'IA :</small>
+                            </div>
+                            <pre class="bg-dark text-light p-3 rounded font-monospace small overflow-auto" style="max-height: 500px;"><code>@report.RefactoredCode</code></pre>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private AuditRequest request = new();
+    private AuditReport? report;
+    private bool isLoading = false;
+    private bool isDragging = false;
+    private string? errorMessage;
+    private string activeTab = "issues";
+    private string severityFilter = "ALL";
+
+    private IEnumerable<CodeIssue> FilteredIssues =>
+    report?.Issues.Where(i => severityFilter == "ALL" || i.Severity.Equals(severityFilter, StringComparison.OrdinalIgnoreCase))
+    ?? Enumerable.Empty<CodeIssue>();
+    private async Task HandleFileSelected(InputFileChangeEventArgs e)
+    {
+        isDragging = false;
+        errorMessage = null;
+        var file = e.File;
+        if (file == null) return;
+        // Limite de sécurité : 512 Ko
+        const long maxFileSize = 512 * 1024;
+        if (file.Size > maxFileSize)
+        {
+            errorMessage = "Le fichier dépasse la limite autorisée de 512 Ko.";
+            return;
+        }
+        try
+        {
+            request.FileName = file.Name;
+            using var stream = file.OpenReadStream(maxFileSize);
+            using var reader = new StreamReader(stream);
+            request.SourceCode = await reader.ReadToEndAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Impossible de lire le fichier : {ex.Message}";
+        }
+    }
+    private async Task RunAudit()
+    {
+        if (string.IsNullOrWhiteSpace(request.SourceCode))
+        {
+            errorMessage = "Veuillez importer un fichier ou saisir du code C#.";
+            return;
+        }
+        isLoading = true;
+        errorMessage = null;
+        report = null;
+        var result = await AuditService.AnalyzeCodeAsync(request);
+        if (result.Success)
+        {
+            report = result;
+            activeTab = "issues";
+            severityFilter = "ALL";
+        }
+        else
+        {
+            errorMessage = result.ErrorMessage;
+        }
+        isLoading = false;
+    }
+    private void LoadVulnerableSample()
+    {
+        request.FileName = "UserRepository.cs";
+        request.SourceCode = @"using System.Data.SqlClient;
+            public class UserRepository
+            {
+            private string _connStr = ""Server=prod;Database=Users;User Id=sa;Password=Secret123!;"";
+            public string GetUserEmail(string username)
+            {
+            SqlConnection conn = new SqlConnection(_connStr);
+            conn.Open();
+            // Vulnérabilité d'injection SQL + pas de bloc using
+            string query = ""SELECT Email FROM Users WHERE Username = '"" + username + ""'"";
+            SqlCommand cmd = new SqlCommand(query, conn);
+            var result = cmd.ExecuteScalar();
+            return result.ToString();
+            }
+            }";
+    }
+    private string GetScoreBadgeClass(int score) => score switch
+    {
+        >= 80 => "border-success text-success bg-success bg-opacity-10",
+        >= 50 => "border-warning text-warning bg-warning bg-opacity-10",
+        _ => "border-danger text-danger bg-danger bg-opacity-10"
+    };
+    private string GetSeverityBadgeClass(string severity) => severity.ToLowerInvariant() switch
+    {
+        "high" => "bg-danger",
+        "medium" => "bg-warning text-dark",
+        "low" => "bg-info text-dark",
+        _ => "bg-secondary"
+    };
+}
