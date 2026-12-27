@@ -19,13 +19,13 @@ Une application d'analyse statique et de revue de code développée avec **.NET 
 
 Ce projet s'appuie sur une architecture découplée en trois couches tirant parti du mode de rendu hybride **Blazor Web App (`InteractiveAuto`)** :
 
-1. **`CodeGuardAI.Server` (ASP.NET Core) :**
+1. **`BL_CodeGuardAI.Server` (ASP.NET Core) :**
    * Expose une API REST sécurisée via des contrôleurs MVC (`AuditController`).
    * Implémente `ServerAuditService` pour orchestrer les requêtes vers l'API Google AI Studio avec `responseSchema` et appliquer les règles métier de calcul de score.
    * Protège la clé API côté serveur via la configuration ASP.NET Core (`appsettings.Development.json`).
-2. **`CodeGuardAI.Client` (Blazor WebAssembly) :**
+2. **`BL_CodeGuardAI.Client` (Blazor WebAssembly) :**
    * Gère l'interface utilisateur réactive (Bootstrap 5), le filtrage en mémoire des résultats et la lecture sécurisée des fichiers côté navigateur.
-3. **`CodeGuardAI.Shared` :**
+3. **`BL_CodeGuardAI.Shared` :**
    * Centralise les modèles de données (`AuditRequest`, `AuditReport`, `CodeIssue`) et le contrat d'interface `IAuditService`.
    * Assure l'injection de dépendances polymorphe entre le rendu serveur initial et l'exécution WebAssembly côté client.
 
@@ -50,11 +50,11 @@ Ce projet s'appuie sur une architecture découplée en trois couches tirant part
 1. **Cloner le dépôt :**
    ```bash
    git clone https://github.com
-   cd CodeGuardAI
+   cd BL_CodeGuardAI
    ```
 
 2. **Configurer la clé API Gemini :**
-   Dans le projet serveur (`CodeGuardAI.Server`), ajoutez votre clé dans le fichier `appsettings.Development.json` (exclu du contrôle de source Git) :
+   Dans le projet serveur (`BL_CodeGuardAI.Server`), ajoutez votre clé dans le fichier `appsettings.Development.json` (exclu du contrôle de source Git) :
    ```json
    {
      "Gemini": {
@@ -65,7 +65,7 @@ Ce projet s'appuie sur une architecture découplée en trois couches tirant part
 
 3. **Démarrer l'application :**
    ```bash
-   dotnet run --project CodeGuardAI.Server
+   dotnet run --project BL_CodeGuardAI.Server
    ```
    Ouvrez votre navigateur à l'adresse locale affichée dans la console et naviguez vers `/code-auditor`.
 
